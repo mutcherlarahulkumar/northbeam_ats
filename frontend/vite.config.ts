@@ -12,7 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // Same-origin in dev so the httpOnly auth cookie just works.
+    // Proxy API calls in dev so the frontend can use relative /api URLs.
     proxy: {
       '/api': 'http://localhost:4000',
     },
