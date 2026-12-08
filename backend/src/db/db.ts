@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { env } from '../config/env.js';
+import { logger } from '../utils/logger.js';
 
 export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
@@ -8,7 +9,7 @@ export const pool = new pg.Pool({
 });
 
 pool.on('error', (err) => {
-  console.error('Unexpected Postgres pool error', err);
+  logger.error({ err }, 'Unexpected Postgres pool error');
 });
 
 export type DbClient = pg.PoolClient;
