@@ -30,6 +30,19 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 | S10 | Test files share one database. | `fileParallelism: false` in vitest. | The Bronze test truncates tables another file reads. |
 | S11 | Where the SQL-layer runner lives. | `pipeline/transform.ts` (runs layers in one transaction), `pipeline/pipeline.ts` (`runPipeline`, used by `run.ts` and tests). | `run.ts` executes on import, so tests cannot call it. |
 
+## Gold
+
+| # | Question | Decision | Why |
+|---|---|---|---|
+| G1 | The task's grain table was left as a placeholder. | Eight tables, grain in each `COMMENT ON TABLE`: `dim_user` (user), `dim_stage` (stage), `dim_requisition` (requisition + Unknown), `dim_person` (person = normalised phone), `dim_candidate` (candidate record), `fct_application` (application), `fct_stage_interval` (stage an application entered), `fct_offer` (offer). | Covers every control and the planned API. No `dim_date` and no interview fact: nothing reads them yet. |
+| G2 | Surrogate key stability. | `TRUNCATE ... RESTART IDENTITY` and insert in natural-id order. | Unchanged data gets the same keys on every run. |
+| G3 | Key naming. | Dimension keys `<entity>_sk` (`requisition_sk`, `person_sk`, ...); facts reference the requisition as `req_sk`, as the task specified. | Follows the task text. |
+| G4 | Person display name when a person has several records. | Name on the most recently created candidate record. | One deterministic choice; the per-record names stay in `dim_candidate`. |
+| G5 | Two events at the same instant (60 pairs). | They produce an empty interval `[t, t)`. | Half-open: it never covers a point in time and never overlaps; a CHECK keeps `valid_to >= valid_from`. |
+| G6 | `hired_at`. | First Hired event by `event_seq`. | Task and DATA_RULES; never the reported stage. |
+| G7 | Unknown requisition row. | `requisition_sk = -1`, `req_id = 'UNKNOWN'`, `is_valid = false`, status `unknown`, owner columns null. A CHECK ties `is_valid` to `requisition_sk <> -1`. | Only the Unknown member can be invalid. |
+| G8 | Owner columns on `dim_requisition`. | Keep `hiring_manager_id` and `recruiter_id` as text user ids, indexed. | Row-level security looks requisitions up by the signed-in user's id. |
+
 ## Environment
 
 | # | Question | Decision | Why |
