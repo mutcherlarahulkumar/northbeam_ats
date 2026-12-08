@@ -56,6 +56,23 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 | M7 | Where the control figures live. | `pipeline/controls.ts`, shared by `npm run reconcile` and the reconciliation test; both only call metric functions. | One list of controls; nothing recomputed in TypeScript. |
 | M8 | `npm run reconcile` output. | Plain table on stdout (not the pino logger). | It is command output for a person, not a log line. |
 
+## Auth and row-level security
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| A1 | People and candidates are visible "only if they have an application on a visible requisition" — what about admins and people who never applied? | Admins also see people/candidates with no application (`gold.current_user_is_admin()` in the two policies). Hiring managers and recruiters get exactly the specified rule. | AGENTS.md: admins see all. Without it the admin's `unique_people()` via the API is 508, not the 560 control. It widens admin only; no one else sees more. **Deviation from the task text — needs the owner's sign-off.** |
+| A2 | Where does `northbeam_api` get its password? | `seed:users` sets it from `API_DATABASE_URL` (`ALTER ROLE ... PASSWORD`, quoted with the driver's `escapeLiteral`). The migration creates the role without a password. | No secret in migration history, and the API URL is the single source. |
+| A3 | Roles are cluster-wide; dev and test share one server. | Migration creates the role only if missing, then pins `LOGIN NOSUPERUSER NOBYPASSRLS ...` either way. Down revokes everything in this database (`DROP OWNED BY`) and drops the role only if no other database still uses it. | Both databases can migrate up and down independently. |
+| A4 | Dev and test share the role, so they share its password. | `vitest.config.ts` uses the same placeholder as `.env.example` (`change-me-api-password`). | Otherwise running the tests (which seed) would break the dev API's login to Postgres. |
+| A5 | Owner role and FORCE ROW LEVEL SECURITY. | The owner must bypass RLS (superuser locally; `BYPASSRLS` in production). Documented at the top of the migration. | The pipeline rewrites Gold as the owner, and `visible_requisition_sks()` (SECURITY DEFINER) would otherwise recurse into the `dim_requisition` policy. |
+| A6 | Login query outside `withUserContext`. | Allowed for login only; reads `gold.dim_user` (no RLS) and `app.user_credentials`. Recorded in AGENTS.md. | Nobody is signed in yet, so there is no user id to set. |
+| A7 | Account enumeration. | Same 401 body for unknown email and wrong password, and a bcrypt comparison against a dummy hash for unknown emails. | Neither the message nor the timing reveals which emails exist. |
+| A8 | Two connection pools. | `pool` (API role) is the default for every helper; `ownerPool` is passed explicitly by the pipeline, seeding and tests. | Least privilege by default; using the owner is visible in the code. |
+| A9 | `DEMO_PASSWORD` in env. | Optional in the zod schema (min 8); `seed:users` fails if missing. | Only the seed script needs it; the API must start without it. |
+| A10 | SECURITY DEFINER helpers' EXECUTE. | Revoked from PUBLIC, granted to `northbeam_api` only. | Functions are executable by PUBLIC by default. |
+| A11 | Access tests that need the read API (list as U005, `?hiring_manager_id=U010`, REQ-1011 by id). | Database-level versions here (`auth-rls.test.ts`, as the real API role); the HTTP versions live with the read API (`api.test.ts`). | Those endpoints arrive in the read-API step. |
+| A12 | Login rate limiting. | Not added. | Not requested; worth adding before any non-local deployment. |
+
 ## Environment
 
 | # | Question | Decision | Why |
