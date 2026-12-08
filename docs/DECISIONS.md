@@ -7,7 +7,7 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 ## Bronze
 
 | # | Question | Decision | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | B1 | AGENTS.md says only `domain/` runs SQL, but the loader lives in `src/pipeline/`. | `pipeline/` may run SQL directly; AGENTS.md records the exception. | Batch jobs are not HTTP features; a domain file per batch step adds a layer with no caller but the job. |
 | B2 | "Keep every value as the original string" for JSON sources. | JSON values stay as parsed (numbers stay numbers, `null` stays `null`). Only xlsx number cells become `String(n)`. | Stringifying JSON numbers would itself be a conversion. |
 | B3 | Which batch is "the" load of a file? | Unique key `(_source_file, _file_sha256, _source_row)`; `_source_file` is the bare file name. | Same bytes reload as a no-op; a changed file lands in full as a new version; a different checkout path does not duplicate rows. |
@@ -17,7 +17,7 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 ## Silver
 
 | # | Question | Decision | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | S1 | The task's Silver rules table was left as a placeholder. | Rules taken from DATA_RULES.md, one SQL file per table. | DATA_RULES.md is the agreed source. |
 | S2 | "From the latest batch in Bronze" — latest `_batch_id`? | No: the file hash of the latest *successful* `load_log` row for that file, then all Bronze rows with that hash. | A rerun with an unchanged file inserts 0 rows, so the newest batch id owns nothing; selecting by it would empty Silver. |
 | S3 | What goes in `silver.dq_issues`? | Rows a DATA_RULES rule changes, excludes or flags as a defect: `name_whitespace_fixed` 20, `duplicate_person` 82, `phone_not_10_digits` 0, `req_missing` 23, `current_stage_disagrees` 96, `application_missing` 9, `salary_x100_corrected` 111, `decided_at_cleared_on_open` 91 (432 rows). Type conversions (`''` to NULL, text to timestamp) are not logged. | Logging 1,450 empty-string conversions would bury the real issues. |
@@ -33,7 +33,7 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 ## Gold
 
 | # | Question | Decision | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | G1 | The task's grain table was left as a placeholder. | Eight tables, grain in each `COMMENT ON TABLE`: `dim_user` (user), `dim_stage` (stage), `dim_requisition` (requisition + Unknown), `dim_person` (person = normalised phone), `dim_candidate` (candidate record), `fct_application` (application), `fct_stage_interval` (stage an application entered), `fct_offer` (offer). | Covers every control and the planned API. No `dim_date` and no interview fact: nothing reads them yet. |
 | G2 | Surrogate key stability. | `TRUNCATE ... RESTART IDENTITY` and insert in natural-id order. | Unchanged data gets the same keys on every run. |
 | G3 | Key naming. | Dimension keys `<entity>_sk` (`requisition_sk`, `person_sk`, ...); facts reference the requisition as `req_sk`, as the task specified. | Follows the task text. |
@@ -43,9 +43,22 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 | G7 | Unknown requisition row. | `requisition_sk = -1`, `req_id = 'UNKNOWN'`, `is_valid = false`, status `unknown`, owner columns null. A CHECK ties `is_valid` to `requisition_sk <> -1`. | Only the Unknown member can be invalid. |
 | G8 | Owner columns on `dim_requisition`. | Keep `hiring_manager_id` and `recruiter_id` as text user ids, indexed. | Row-level security looks requisitions up by the signed-in user's id. |
 
+## Metrics
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| M1 | The task's function table was left as a placeholder. | Five functions in `metrics.sql`, each `(value numeric, display text)`: `unique_people()`, `applications_at_stage(p_stage, p_as_of)`, `median_time_to_hire_days(p_from, p_to)`, `total_offered_salary_inr(p_department)`, `offer_acceptance_rate()`. | One function per control figure, parameterised where the control names a stage, date or department. |
+| M2 | Display rounding: half-to-even or half-up? | **Half away from zero** (Postgres `round(numeric)`), exact numeric, never float. As a result control 5 **does not tie**: 164/320 = 0.5125 displays as 51.3%, the control says 51.2. Not changed to force the number. `npm run reconcile` prints `NO` for it and exits 1; the reconciliation test pins the documented outcome. | Already decided in DATA_RULES; the task says not to change a rule to force a control. 51.2 is what half-to-even or float error gives. **Needs the owner's sign-off.** |
+| M3 | "Valid requisitions only" vs unique people. | `unique_people()` counts `gold.dim_person` (560). | People reference no requisition, so the valid-requisition filter has nothing to filter (DATA_RULES, 560 decision). Every other function filters `is_valid`. |
+| M4 | "At the close of a day". | Interval covers 00:00 of the next day: `valid_from < D+1 AND (valid_to IS NULL OR valid_to >= D+1)`. | Same as the query the owner supplied for Gold. |
+| M5 | Median days. | `extract(day FROM hired_at - applied_at)` (whole days elapsed, floored), `percentile_cont(0.5)`; display drops a trailing `.0` (`58 days`, `58.5 days`). | DATA_RULES time-to-hire rule. |
+| M6 | Salary display. | `INR 200,700,000` (thousands grouping as printed in CONTROL_TOTALS). | Matches the control's own format. |
+| M7 | Where the control figures live. | `pipeline/controls.ts`, shared by `npm run reconcile` and the reconciliation test; both only call metric functions. | One list of controls; nothing recomputed in TypeScript. |
+| M8 | `npm run reconcile` output. | Plain table on stdout (not the pino logger). | It is command output for a person, not a log line. |
+
 ## Environment
 
 | # | Question | Decision | Why |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | E1 | Port 5432 is held by another project's container (`aegle-db`, restart policy `always`). | Not stopped (not ours). Verification ran on a throwaway container `northbeam-db-verify` on port 5433, through a git-excluded `vitest.verify.config.ts`. | Committed config still targets 5432, as `docker-compose.yml` does. |
 | E2 | Branching and PRs. | One branch per layer, each built on the previous (`feat/bronze-layer` → `feat/silver-layer` → ...), one PR per branch with the previous branch as base, title only. | Each PR reviews one layer. |
