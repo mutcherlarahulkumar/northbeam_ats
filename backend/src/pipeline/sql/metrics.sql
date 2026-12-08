@@ -91,6 +91,61 @@ AS $$
   SELECT rate, coalesce(to_char(round(rate * 100, 1), 'FM990.0') || '%', '—') FROM v
 $$;
 
+-- Applications per current stage for each visible, valid requisition (GET /api/requisitions).
+-- "Current stage" = the application's open stage interval (valid_to IS NULL), never applications.current_stage.
+-- Note: CREATE OR REPLACE cannot change a function's result columns; drop the function first if they change.
+CREATE OR REPLACE FUNCTION metrics.pipeline_by_requisition()
+RETURNS TABLE (
+  req_id text, title text, department text, status text,
+  applied int, screen int, interview int, offer int, hired int, rejected int, withdrawn int
+)
+LANGUAGE sql STABLE SECURITY INVOKER
+AS $$
+  SELECT
+    r.req_id, r.title, r.department, r.status,
+    count(*) FILTER (WHERE s.stage_name = 'Applied')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Screen')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Interview')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Offer')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Hired')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Rejected')::int,
+    count(*) FILTER (WHERE s.stage_name = 'Withdrawn')::int
+  FROM gold.dim_requisition r
+  LEFT JOIN gold.fct_stage_interval i ON i.req_sk = r.requisition_sk AND i.valid_to IS NULL
+  LEFT JOIN gold.dim_stage s ON s.stage_sk = i.stage_sk
+  WHERE r.is_valid
+  GROUP BY r.requisition_sk, r.req_id, r.title, r.department, r.status
+  ORDER BY r.req_id
+$$;
+
+-- The dashboard tiles (GET /api/metrics/summary): one row per tile, in display order, each from a metric function
+-- above. Labels live here, next to the definitions they describe.
+CREATE OR REPLACE FUNCTION metrics.summary(p_from date, p_to date, p_as_of date)
+RETURNS TABLE (key text, label text, value numeric, display text)
+LANGUAGE sql STABLE SECURITY INVOKER
+AS $$
+  SELECT t.key, t.label, t.value, t.display
+  FROM (
+    SELECT 1 AS ord, 'unique_people' AS key, 'Unique people in pool' AS label, m.value, m.display
+    FROM metrics.unique_people() m
+    UNION ALL
+    SELECT 2, 'applications_at_offer', 'At Offer, close of ' || to_char(p_as_of, 'YYYY-MM-DD'), m.value, m.display
+    FROM metrics.applications_at_stage('Offer', p_as_of) m
+    UNION ALL
+    SELECT 3, 'median_time_to_hire_days',
+           'Median time to hire, ' || to_char(p_from, 'YYYY-MM-DD') || ' to ' || to_char(p_to, 'YYYY-MM-DD'),
+           m.value, m.display
+    FROM metrics.median_time_to_hire_days(p_from, p_to) m
+    UNION ALL
+    SELECT 4, 'engineering_offered_salary_inr', 'Engineering salary offered', m.value, m.display
+    FROM metrics.total_offered_salary_inr('Engineering') m
+    UNION ALL
+    SELECT 5, 'offer_acceptance_rate', 'Offer acceptance rate', m.value, m.display
+    FROM metrics.offer_acceptance_rate() m
+  ) t
+  ORDER BY t.ord
+$$;
+
 -- What each metric is, for GET /api/metrics. Emptied and refilled on every run.
 CREATE TABLE IF NOT EXISTS metrics.catalog (
   name        text PRIMARY KEY,
@@ -116,4 +171,7 @@ INSERT INTO metrics.catalog (name, description, unit, function) VALUES
    'INR', 'metrics.total_offered_salary_inr(p_department text)'),
   ('offer_acceptance_rate',
    'Accepted offers as a fraction of offers that reached a decision (accepted or declined), on valid requisitions.',
-   'fraction', 'metrics.offer_acceptance_rate()');
+   'fraction', 'metrics.offer_acceptance_rate()'),
+  ('pipeline_by_requisition',
+   'Applications per current stage for each valid requisition the user can see.',
+   'applications', 'metrics.pipeline_by_requisition()');
