@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { authRouter } from './auth.routes.js';
 import { healthRouter } from './health.routes.js';
 
 export const apiRouter = Router();
 
 apiRouter.use('/health', healthRouter);
-// Mount new feature routers here, e.g. apiRouter.use('/metrics', metricsRouter);
+apiRouter.use('/auth', authRouter);
