@@ -40,8 +40,8 @@ backend/src/
   handler/      <feature>.handler.ts — business logic; calls domain, never SQL
   model/        <feature>.model.ts — zod schemas + inferred types for requests and responses
   routes/       <feature>.routes.ts — HTTP only: validate input, call handler, send response
-  middleware/   auth, validation, error handling
-  utils/        errors.ts (AppError and subclasses), small pure helpers
+  middleware/   auth (Bearer JWT), request logging, validation, error handling
+  utils/        errors.ts (AppError and subclasses), logger.ts (pino), jwt.ts, small pure helpers
   app.ts        builds the express app (used by tests)
   server.ts     starts it
 ```
@@ -73,6 +73,19 @@ routes -> handler -> domain -> db
 - Handlers call metric functions; they do no metric arithmetic. The frontend does none either.
 - Rounding and display formatting are part of the metric definition, not the caller.
 
+### Auth
+
+- Stateless JWT (HS256) sent as `Authorization: Bearer <token>`. No cookies, no sessions.
+- Protect routes with `requireAuth` from `middleware/auth.middleware.ts`; read the user from `res.locals.user` (`{ id, role }`).
+- Sign and verify only through `utils/jwt.ts`; it pins the algorithm and validates the payload with zod.
+
+### Logging
+
+- Use the pino logger from `utils/logger.ts`, never `console.*` (the only exception is env.ts, which runs before the logger exists).
+- Inside a request use `req.log` so lines carry the request id; outside a request use `logger`.
+- Log objects, not string concatenation: `req.log.info({ reqId, count }, 'Loaded applications')`.
+- Never log tokens, passwords or candidate personal data (names, emails, phones). The logger redacts the Authorization header, but do not rely on redaction for anything else.
+
 ### Access control
 
 - The current user's id comes only from the verified JWT. Never from body, query, params or headers set by the client.
@@ -84,7 +97,9 @@ routes -> handler -> domain -> db
 
 ```
 frontend/src/
-  api/          client.ts (the only fetch call) + <resource>.api.ts (endpoints + react-query keys)
+  api/          client.ts (the only fetch call; attaches the Bearer token)
+                tokenStorage.ts (the only code that touches localStorage for the token)
+                <resource>.api.ts (endpoints + react-query keys)
   types/        <resource>.types.ts — response shapes mirroring backend/src/model. No logic.
   components/<Name>/
                 Name.tsx         markup only
@@ -100,6 +115,7 @@ frontend/src/
 - No inline style objects and no hooks logic inside `Name.tsx`; they go in `.styles.ts` and `.hooks.tsx`.
 - No metric calculations in the frontend. Render the values the API returns (including its display strings).
 - Import with the `@/` alias for anything outside the current folder.
+- The access token lives in localStorage via `api/tokenStorage.ts`. Never render untrusted HTML (`dangerouslySetInnerHTML`), since an XSS bug could read the token.
 
 ## Data rules (from profiling the export)
 

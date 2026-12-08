@@ -9,7 +9,7 @@ Data layer and a thin application over Northbeam Partners' applicant tracking sy
 | Part | Tech |
 |---|---|
 | Database | PostgreSQL 16, SQL migrations via node-pg-migrate |
-| Backend | Node 22, Express 5, TypeScript, zod, pg |
+| Backend | Node 22, Express 5, TypeScript, zod, pg, pino, JWT (Bearer) |
 | Frontend | Vite, React 19, TypeScript, React Query, React Router |
 | Tests | Vitest, Supertest |
 
