@@ -5,7 +5,7 @@ import { logger } from '../utils/logger.js';
 const SQL_ROOT = new URL('./sql/', import.meta.url);
 
 /** SQL layers built after Bronze, in order. Each layer's files run in file-name order (01_, 02_, ...). */
-const LAYERS = ['silver'] as const;
+const LAYERS = ['silver', 'gold'] as const;
 
 /** Rebuild every SQL layer in one transaction: if any file fails, nothing changes. */
 export async function runTransforms(): Promise<void> {
