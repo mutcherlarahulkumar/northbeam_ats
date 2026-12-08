@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closePool, query } from '../db/db.js';
+import { closePool, ownerPool, query } from '../db/db.js';
 import { runPipeline } from '../pipeline/pipeline.js';
 
 // Needs the local test database (northbeam_test, see vitest.config.ts) with migrations applied.
@@ -15,14 +15,14 @@ async function goldCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   // Table names come from the constant above, never from input.
   for (const table of GOLD_TABLES) {
-    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM gold.${table}`);
+    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM gold.${table}`, [], ownerPool);
     counts[table] = row!.n;
   }
   return counts;
 }
 
 async function one(sql: string): Promise<number> {
-  const [row] = await query<{ v: number }>(sql);
+  const [row] = await query<{ v: number }>(sql, [], ownerPool);
   return row!.v;
 }
 

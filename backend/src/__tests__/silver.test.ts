@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closePool, query } from '../db/db.js';
+import { closePool, ownerPool, query } from '../db/db.js';
 import { runPipeline } from '../pipeline/pipeline.js';
 
 // Needs the local test database (northbeam_test, see vitest.config.ts) with migrations applied.
@@ -12,14 +12,14 @@ async function silverCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   // Table names come from the constant above, never from input.
   for (const table of SILVER_TABLES) {
-    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM silver.${table}`);
+    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM silver.${table}`, [], ownerPool);
     counts[table] = row!.n;
   }
   return counts;
 }
 
 async function one<T>(sql: string): Promise<T> {
-  const [row] = await query<{ v: T }>(sql);
+  const [row] = await query<{ v: T }>(sql, [], ownerPool);
   return row!.v;
 }
 
@@ -61,6 +61,8 @@ describe('silver', () => {
   it('records every row a rule changed or flagged in dq_issues', async () => {
     const rows = await query<{ rule: string; n: number }>(
       'SELECT rule, count(*)::int AS n FROM silver.dq_issues GROUP BY rule ORDER BY rule',
+      [],
+      ownerPool,
     );
     expect(Object.fromEntries(rows.map((r) => [r.rule, r.n]))).toEqual({
       application_missing: 9,

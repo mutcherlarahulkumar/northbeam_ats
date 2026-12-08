@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { withTransaction, type DbClient } from '../db/db.js';
+import { ownerPool, withTransaction, type DbClient } from '../db/db.js';
 import { logger } from '../utils/logger.js';
 
 const SQL_ROOT = new URL('./sql/', import.meta.url);
@@ -15,7 +15,7 @@ export async function runTransforms(): Promise<void> {
   await withTransaction(async (client) => {
     for (const layer of LAYERS) await runLayer(client, layer);
     await applyMetrics(client);
-  });
+  }, ownerPool);
 }
 
 async function runLayer(client: DbClient, layer: string): Promise<void> {

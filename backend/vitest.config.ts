@@ -9,6 +9,8 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: 'postgres://northbeam:northbeam@localhost:5432/northbeam_test',
+      API_DATABASE_URL: 'postgres://northbeam_api:change-me-api-password@localhost:5432/northbeam_test',
+      DEMO_PASSWORD: 'test-demo-password',
       JWT_SECRET: 'test-secret-at-least-32-characters-long',
     },
   },

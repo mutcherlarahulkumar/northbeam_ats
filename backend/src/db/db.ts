@@ -2,30 +2,41 @@ import pg from 'pg';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 
-export const pool = new pg.Pool({
-  connectionString: env.DATABASE_URL,
-  max: 10,
-  idleTimeoutMillis: 30_000,
-});
+function createPool(connectionString: string, name: string): pg.Pool {
+  const p = new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
+  p.on('error', (err) => {
+    logger.error({ err, pool: name }, 'Unexpected Postgres pool error');
+  });
+  return p;
+}
 
-pool.on('error', (err) => {
-  logger.error({ err }, 'Unexpected Postgres pool error');
-});
+/**
+ * The API's pool. Connects as northbeam_api (API_DATABASE_URL): not a table owner, no BYPASSRLS, so row-level
+ * security decides what every query sees. This is the default for every helper below.
+ */
+export const pool = createPool(env.API_DATABASE_URL, 'api');
+
+/**
+ * The owner's pool (DATABASE_URL), for the batch pipeline, seeding and tests only. It bypasses row-level
+ * security, so it must never serve a request.
+ */
+export const ownerPool = createPool(env.DATABASE_URL, 'owner');
 
 export type DbClient = pg.PoolClient;
 
-/** Run a single parameterised query on the pool. Never interpolate values into SQL. */
+/** Run a single parameterised query. Never interpolate values into SQL. */
 export async function query<T extends pg.QueryResultRow>(
   text: string,
   params: unknown[] = [],
+  db: pg.Pool = pool,
 ): Promise<T[]> {
-  const result = await pool.query<T>(text, params);
+  const result = await db.query<T>(text, params);
   return result.rows;
 }
 
 /** Run `fn` inside a transaction; commits on success, rolls back on error. */
-export async function withTransaction<T>(fn: (client: DbClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
+export async function withTransaction<T>(fn: (client: DbClient) => Promise<T>, db: pg.Pool = pool): Promise<T> {
+  const client = await db.connect();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -40,7 +51,7 @@ export async function withTransaction<T>(fn: (client: DbClient) => Promise<T>): 
 }
 
 /**
- * Run `fn` in a transaction scoped to the authenticated user.
+ * Run `fn` in a transaction on the API pool, scoped to the authenticated user.
  * Sets `app.user_id` with SET LOCAL semantics so row-level security policies
  * can read it via current_setting('app.user_id'). The value must come from the
  * verified JWT, never from the request body, query or params.
@@ -56,5 +67,5 @@ export async function withUserContext<T>(
 }
 
 export async function closePool(): Promise<void> {
-  await pool.end();
+  await Promise.all([pool.end(), ownerPool.end()]);
 }

@@ -1,4 +1,4 @@
-import { query } from '../db/db.js';
+import { ownerPool, query } from '../db/db.js';
 
 /**
  * The five figures in data/raw/CONTROL_TOTALS.txt, and the metric call that should reproduce each.
@@ -42,11 +42,11 @@ export interface ControlResult {
   match: boolean;
 }
 
-/** Call each control's metric function and compare what it displays with the control figure. */
+/** Call each control's metric function, as the owner (full scope), and compare what it displays with the control figure. */
 export async function reconcile(): Promise<ControlResult[]> {
   const results: ControlResult[] = [];
   for (const { control, expected, sql } of CONTROLS) {
-    const [row] = await query<{ value: string; display: string }>(sql);
+    const [row] = await query<{ value: string; display: string }>(sql, [], ownerPool);
     const shown = Number(row!.display.replace(/[^0-9.-]/g, ''));
     results.push({ control, expected, value: row!.value, display: row!.display, shown, match: shown === expected });
   }
