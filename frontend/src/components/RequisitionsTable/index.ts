@@ -1,0 +1,1 @@
+export { RequisitionsTable } from './RequisitionsTable'
