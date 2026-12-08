@@ -1,0 +1,13 @@
+/* Global reset only. Component styles live in <Component>.styles.ts */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: #f6f6f4;
+  color: #1a1a1a;
+}
