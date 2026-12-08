@@ -73,9 +73,24 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 | A11 | Access tests that need the read API (list as U005, `?hiring_manager_id=U010`, REQ-1011 by id). | Database-level versions here (`auth-rls.test.ts`, as the real API role); the HTTP versions live with the read API (`api.test.ts`). | Those endpoints arrive in the read-API step. |
 | A12 | Login rate limiting. | Not added. | Not requested; worth adding before any non-local deployment. |
 
+## Read API
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| R1 | Where do the stage counts per requisition and the dashboard tiles come from? | Two new functions in `metrics.sql`: `metrics.pipeline_by_requisition()` and `metrics.summary(from, to, as_of)`, both `SECURITY INVOKER`. Handlers only wrap their rows. | Metrics are defined once; invoker rights keep row-level security in force. |
+| R2 | "Current stage" for the counts and the application list. | The application's open stage interval (`valid_to IS NULL`), not `applications.current_stage`. | Data rule: stage is a history. |
+| R3 | Dashboard defaults. | `from=2026-01-01`, `to=2026-06-30`, `asOf=2026-03-31` (the control-total parameters); `from > to` and invalid calendar dates are 400. | The admin dashboard then shows the reconciled figures. |
+| R4 | Tile `value` type in JSON. | A JSON number (`numeric` cast to `float8` in SQL), `null` if there is no data; the UI renders `display`. | All values are small integers, INR amounts or 0.5125-style fractions, exact in a double. |
+| R5 | A requisition the user may not see, by id. | 404, the same body as for an id that does not exist. | Does not confirm the requisition exists. |
+| R6 | Extra query parameters (`?hiring_manager_id=`, `?req=`). | Dropped by the zod schemas; covered by tests. | The user id comes only from the JWT. |
+| R7 | Paging. | `page` ≥ 1, `pageSize` 1–50 (default 25); offset computed in SQL; order `applied_at, application_id`; `total` counts all applications on the requisition. | Stable, gap-free pages; 51 and 0 are 400. |
+| R8 | Candidate name shown. | `dim_candidate.full_name` (the record on that application), never phone or email; `appliedAt` as `YYYY-MM-DD HH24:MI:SS` text with no zone. | Source timestamps carry no zone; text avoids the client shifting them. |
+| R9 | Unknown-requisition applications. | Not listed (`is_valid` only), and the Unknown member never appears in `/api/requisitions`. | Data rule: excluded from metrics and from requisition views. |
+
 ## Environment
 
 | # | Question | Decision | Why |
 | --- | --- | --- | --- |
 | E1 | Port 5432 is held by another project's container (`aegle-db`, restart policy `always`). | Not stopped (not ours). Verification ran on a throwaway container `northbeam-db-verify` on port 5433, through a git-excluded `vitest.verify.config.ts`. | Committed config still targets 5432, as `docker-compose.yml` does. |
 | E2 | Branching and PRs. | One branch per layer, each built on the previous (`feat/bronze-layer` → `feat/silver-layer` → ...), one PR per branch with the previous branch as base, title only. | Each PR reviews one layer. |
+| E3 | Vitest failed every file with "Cannot read properties of undefined (reading 'config')" after `node_modules` changed. | Deleted `node_modules/.vitest-cache` (a rebuildable module cache); all tests ran again. | Stale cache, not a code problem. |
