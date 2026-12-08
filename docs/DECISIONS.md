@@ -87,6 +87,20 @@ recommendation", the recommended option was taken and is recorded here. Data rul
 | R8 | Candidate name shown. | `dim_candidate.full_name` (the record on that application), never phone or email; `appliedAt` as `YYYY-MM-DD HH24:MI:SS` text with no zone. | Source timestamps carry no zone; text avoids the client shifting them. |
 | R9 | Unknown-requisition applications. | Not listed (`is_valid` only), and the Unknown member never appears in `/api/requisitions`. | Data rule: excluded from metrics and from requisition views. |
 
+## Frontend
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| F1 | "Show me the page and component list before writing code." | Built without waiting, as instructed ("do recommended for everything"). Pages: `LoginPage`, `DashboardPage`, `RequisitionPage`. Components: `ProtectedRoute`, `AppHeader`, `KpiTile`, `RequisitionsTable`, `ApplicationsTable`. Each has `.tsx` / `.styles.ts` / `.hooks.tsx` / `index.ts`. | The list is here for review after the fact. |
+| F2 | Which Affordmed conventions to take. | One function per endpoint named `xxxAPI`, a `useXxxAPI(request?, options?)` hook beside it, request types exported from the API file, and imports grouped external / alias / relative. Not taken: the `QueryKeys` enum (`erasableSyntaxOnly` forbids enums, and AGENTS.md puts keys in each `<resource>.api.ts`, so `as const` key objects), axios and entity classes (AGENTS.md: `apiRequest` is the only fetch, and responses are plain types), semicolons (this repo has none). | AGENTS.md wins where they conflict. |
+| F3 | `KpiTile` needs no data or state, but the split asks for a hooks file. | `useKpiTile` derives `hasValue` (value is null → muted). | Keeps the requested split without an empty file. |
+| F4 | Expired or revoked token mid-session. | A `QueryCache` `onError` in `providers.tsx`: on a 401 it clears the cache and navigates to `/login` (`apiRequest` has already cleared the token). 4xx errors are not retried. | Otherwise every table shows an error instead of sending the user to log in. |
+| F5 | Dashboard date range. | No date picker; the page uses the API defaults (control-total dates). | Not requested; the API validates dates if one is added. |
+| F6 | Next button. | Enabled while `page × pageSize < total` (both from the API), disabled while the next page loads. The page shows the API's `total`. | Paging control, not a metric; no count is computed in the browser. |
+| F7 | Unknown routes. | Redirect to `/`. A requisition the API returns 404 for shows "Not found". | |
+| F8 | `HomePage` and `HealthStatus`. | `HomePage` removed (`/` is the dashboard). `HealthStatus` and `health.api.ts` left in place, now unused. | Deleting existing work was not asked for. |
+| F9 | Verification. | `npm run typecheck`, `npm run lint` and `npm run build` pass. A smoke test through the Vite proxy as U005 (login, own 3 requisitions, 404 on REQ-1011, scoped tiles) passed. Not checked visually in a browser. | |
+
 ## Environment
 
 | # | Question | Decision | Why |
