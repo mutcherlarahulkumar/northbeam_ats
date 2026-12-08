@@ -22,7 +22,8 @@ docker compose up -d                      # Postgres on :5432
 cd backend  && npm run migrate:up         # apply migrations
 cd backend  && npm run dev                # API on :4000
 cd backend  && npm run migrate:create -- <name>   # new SQL migration (0002_<name>.sql, ...)
-cd backend  && npm run pipeline           # land data/raw in the bronze tables (safe to rerun)
+cd backend  && npm run pipeline           # land data/raw in bronze, rebuild silver + gold, re-apply metrics.sql (safe to rerun)
+cd backend  && npm run reconcile          # control totals vs the metric functions
 cd backend  && npm test && npm run typecheck   # needs database northbeam_test, migrated
 cd frontend && npm run dev                # app on :5173, proxies /api -> :4000
 cd frontend && npm run typecheck && npm run lint
@@ -71,7 +72,9 @@ routes -> handler -> domain -> db
 
 ### Metrics — defined once
 
-- Every metric (time to hire, stage conversion, offer acceptance rate, period-over-period, control totals) is defined in exactly one place: the `metrics` schema, created by migration.
+- Every metric (time to hire, stage conversion, offer acceptance rate, period-over-period, control totals) is defined in exactly one place: `backend/src/pipeline/sql/metrics.sql`, as functions in the `metrics` schema.
+- `metrics.sql` is re-applied on every pipeline run (after Gold, same transaction), so it must stay re-runnable: `CREATE OR REPLACE FUNCTION`, and `metrics.catalog` refilled. Never define a metric in a migration, a handler or the frontend.
+- Each metric function is `STABLE SECURITY INVOKER` and returns `(value numeric, display text)`: percentages as a fraction in `value`, the formatted string in `display`.
 - Handlers call metric functions; they do no metric arithmetic. The frontend does none either.
 - Rounding and display formatting are part of the metric definition, not the caller.
 
