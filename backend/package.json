@@ -12,7 +12,7 @@
     "migrate": "node-pg-migrate -m src/db/migrations --envPath .env",
     "migrate:up": "npm run migrate -- up",
     "migrate:down": "npm run migrate -- down",
-    "migrate:create": "npm run migrate -- create -j sql"
+    "migrate:create": "npm run migrate -- create -j sql --migration-filename-format index"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
