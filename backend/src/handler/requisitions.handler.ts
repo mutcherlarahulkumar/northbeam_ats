@@ -13,7 +13,7 @@ export async function getApplications(
   reqId: string,
   pageQuery: ApplicationsQuery,
 ): Promise<ApplicationsResponse> {
-  const result = await listApplications(user.id, reqId, pageQuery);
+  const result = await listApplications(user.id, { reqId }, pageQuery);
   if (!result) throw new NotFoundError('Requisition not found');
-  return { ...result, ...pageQuery };
+  return { ...result, page: pageQuery.page, pageSize: pageQuery.pageSize };
 }

@@ -40,17 +40,21 @@ export type RequisitionParams = z.infer<typeof requisitionParamsSchema>;
 
 export const MAX_PAGE_SIZE = 50;
 
-/** GET /api/requisitions/:reqId/applications query. */
+/** Paged application list query (requisition and staff pages). stage narrows to applications currently at that stage. */
 export const applicationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(25),
+  stage: stageSchema.optional(),
 });
 export type ApplicationsQuery = z.infer<typeof applicationsQuerySchema>;
 
 /** One application in the list. No phone, email or surrogate keys. appliedAt is the source's local time, no zone. */
 export const applicationListItemSchema = z.object({
   applicationId: z.string(),
+  candidateId: z.string(),
   candidateName: z.string(),
+  reqId: z.string(),
+  requisitionTitle: z.string(),
   currentStage: stageSchema,
   appliedAt: z.string(),
 });

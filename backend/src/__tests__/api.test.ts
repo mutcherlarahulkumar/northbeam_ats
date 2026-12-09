@@ -138,7 +138,10 @@ describe('read API', () => {
       expect(res.body.items.length).toBe(Math.min(25, res.body.total));
       expect(res.body.items[0]).toEqual({
         applicationId: expect.any(String),
+        candidateId: expect.any(String),
         candidateName: expect.any(String),
+        reqId: 'REQ-1003',
+        requisitionTitle: expect.any(String),
         currentStage: expect.stringMatching(/^(Applied|Screen|Interview|Offer|Hired|Rejected|Withdrawn)$/),
         appliedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
       });
