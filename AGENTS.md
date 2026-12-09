@@ -22,7 +22,8 @@ docker compose up -d                      # Postgres on :5432
 cd backend  && npm run migrate:up         # apply migrations
 cd backend  && npm run dev                # API on :4000
 cd backend  && npm run migrate:create -- <name>   # new SQL migration (0002_<name>.sql, ...)
-cd backend  && npm test && npm run typecheck
+cd backend  && npm run pipeline           # land data/raw in the bronze tables (safe to rerun)
+cd backend  && npm test && npm run typecheck   # needs database northbeam_test, migrated
 cd frontend && npm run dev                # app on :5173, proxies /api -> :4000
 cd frontend && npm run typecheck && npm run lint
 ```
@@ -36,7 +37,8 @@ backend/src/
   config/       env.ts — zod-validated environment. The only place process.env is read.
   db/           db.ts — pg pool, query(), withTransaction(), withUserContext()
     migrations/ 0001_*.sql, 0002_*.sql … — serial-numbered SQL migrations (node-pg-migrate)
-  domain/       <feature>.domain.ts — the ONLY layer that runs SQL
+  domain/       <feature>.domain.ts — the ONLY layer that runs SQL, apart from pipeline/
+  pipeline/     batch jobs, not HTTP (load-bronze.ts, readers.ts, run.ts). May run SQL directly; never imported by the API.
   handler/      <feature>.handler.ts — business logic; calls domain, never SQL
   model/        <feature>.model.ts — zod schemas + inferred types for requests and responses
   routes/       <feature>.routes.ts — HTTP only: validate input, call handler, send response

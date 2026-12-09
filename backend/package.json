@@ -12,12 +12,15 @@
     "migrate": "node-pg-migrate -m src/db/migrations --envPath .env",
     "migrate:up": "npm run migrate -- up",
     "migrate:down": "npm run migrate -- down",
-    "migrate:create": "npm run migrate -- create -j sql --migration-filename-format index"
+    "migrate:create": "npm run migrate -- create -j sql --migration-filename-format index",
+    "pipeline": "tsx --env-file=.env src/pipeline/run.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
     "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
