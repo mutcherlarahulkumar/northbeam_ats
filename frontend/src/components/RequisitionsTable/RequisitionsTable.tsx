@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
 
+import type { RequisitionSummary } from '@/types/requisitions.types'
+
 import { STAGE_COLUMNS, useRequisitionsTable } from './RequisitionsTable.hooks'
 import { styles } from './RequisitionsTable.styles'
 
-export function RequisitionsTable() {
-  const { requisitions, isLoading, isError, errorMessage } = useRequisitionsTable()
+export function RequisitionsTable({ requisitions: given }: { requisitions?: RequisitionSummary[] }) {
+  const { requisitions, isLoading, isError, errorMessage } = useRequisitionsTable(given)
 
   if (isLoading) return <p style={styles.message}>Loading requisitions…</p>
   if (isError) {

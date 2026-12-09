@@ -1,5 +1,5 @@
 import { useGetRequisitionsAPI } from '@/api/requisitions.api'
-import type { StageCounts } from '@/types/requisitions.types'
+import type { RequisitionSummary, StageCounts } from '@/types/requisitions.types'
 
 export const STAGE_COLUMNS: { key: keyof StageCounts; label: string }[] = [
   { key: 'applied', label: 'Applied' },
@@ -11,11 +11,12 @@ export const STAGE_COLUMNS: { key: keyof StageCounts; label: string }[] = [
   { key: 'withdrawn', label: 'Withdrawn' },
 ]
 
-export function useRequisitionsTable() {
-  const { data, isLoading, isError, error } = useGetRequisitionsAPI()
+/** Lists the given requisitions, or fetches every requisition the user can see when none are given. */
+export function useRequisitionsTable(given?: RequisitionSummary[]) {
+  const { data, isLoading, isError, error } = useGetRequisitionsAPI({ enabled: given === undefined })
 
   return {
-    requisitions: data?.items ?? [],
+    requisitions: given ?? data?.items ?? [],
     isLoading,
     isError,
     errorMessage: error?.message,

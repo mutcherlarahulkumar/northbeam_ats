@@ -1,11 +1,25 @@
+import { Link } from 'react-router-dom'
+
+import type { ApplicationsScope } from '@/api/requisitions.api'
+import { StageChip } from '@/components/StageChip'
+import { StageFilter } from '@/components/StageFilter'
+
 import { useApplicationsTable } from './ApplicationsTable.hooks'
 import { styles } from './ApplicationsTable.styles'
 
-export function ApplicationsTable({ reqId }: { reqId: string }) {
+type Props = {
+  scope: ApplicationsScope
+  /** Show the requisition column (when the list spans several requisitions). */
+  showRequisition?: boolean
+}
+
+export function ApplicationsTable({ scope, showRequisition = false }: Props) {
   const {
     applications,
     page,
     total,
+    stage,
+    onStageChange,
     hasPrevious,
     hasNext,
     goPrevious,
@@ -14,7 +28,7 @@ export function ApplicationsTable({ reqId }: { reqId: string }) {
     isNotFound,
     isError,
     errorMessage,
-  } = useApplicationsTable(reqId)
+  } = useApplicationsTable(scope)
 
   if (isLoading) return <p style={styles.message}>Loading applications…</p>
   if (isNotFound) return <p style={styles.message}>Not found</p>
@@ -28,6 +42,9 @@ export function ApplicationsTable({ reqId }: { reqId: string }) {
 
   return (
     <div style={styles.container}>
+      <div style={styles.toolbar}>
+        <StageFilter value={stage} onChange={onStageChange} />
+      </div>
       {applications.length === 0 ? (
         <p style={styles.message}>No applications.</p>
       ) : (
@@ -37,6 +54,7 @@ export function ApplicationsTable({ reqId }: { reqId: string }) {
               <tr>
                 <th style={styles.th}>Application</th>
                 <th style={styles.th}>Candidate</th>
+                {showRequisition && <th style={styles.th}>Requisition</th>}
                 <th style={styles.th}>Current stage</th>
                 <th style={styles.th}>Applied at</th>
               </tr>
@@ -45,8 +63,22 @@ export function ApplicationsTable({ reqId }: { reqId: string }) {
               {applications.map((application) => (
                 <tr key={application.applicationId}>
                   <td style={styles.td}>{application.applicationId}</td>
-                  <td style={styles.td}>{application.candidateName}</td>
-                  <td style={styles.td}>{application.currentStage}</td>
+                  <td style={styles.td}>
+                    <Link to={`/candidates/${encodeURIComponent(application.candidateId)}`} style={styles.link}>
+                      {application.candidateName}
+                    </Link>
+                  </td>
+                  {showRequisition && (
+                    <td style={styles.td}>
+                      <Link to={`/requisitions/${encodeURIComponent(application.reqId)}`} style={styles.link}>
+                        {application.reqId}
+                      </Link>{' '}
+                      {application.requisitionTitle}
+                    </td>
+                  )}
+                  <td style={styles.td}>
+                    <StageChip stage={application.currentStage} />
+                  </td>
                   <td style={styles.td}>{application.appliedAt}</td>
                 </tr>
               ))}

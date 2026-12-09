@@ -11,6 +11,17 @@ export const styles = {
     borderBottom: `1px solid ${theme.color.border}`,
     background: theme.color.surface,
   },
+  nav: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.space(5),
+  },
+  navLink: (isActive: boolean): CSSProperties => ({
+    fontSize: theme.font.size.sm,
+    color: isActive ? theme.color.text : theme.color.muted,
+    fontWeight: isActive ? 600 : 400,
+    textDecoration: 'none',
+  }),
   brand: {
     fontWeight: 600,
     fontSize: theme.font.size.md,
@@ -31,4 +42,4 @@ export const styles = {
     cursor: 'pointer',
     font: 'inherit',
   },
-} satisfies Record<string, CSSProperties>
+} satisfies Record<string, CSSProperties | ((...args: never[]) => CSSProperties)>

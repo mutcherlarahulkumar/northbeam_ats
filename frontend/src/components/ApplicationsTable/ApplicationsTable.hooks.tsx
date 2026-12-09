@@ -1,15 +1,17 @@
 import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { useGetRequisitionApplicationsAPI } from '@/api/requisitions.api'
+import { useGetApplicationsAPI, type ApplicationsScope } from '@/api/requisitions.api'
+import type { Stage } from '@/types/requisitions.types'
 
 const PAGE_SIZE = 25
 
-/** Paging state for one requisition. Mount with key={reqId} so a new requisition starts on page 1. */
-export function useApplicationsTable(reqId: string) {
+/** Paging and stage filter for one scope. Mount with a key per scope so a new one starts on page 1. */
+export function useApplicationsTable(scope: ApplicationsScope) {
   const [page, setPage] = useState(1)
-  const { data, isLoading, isError, error, isPlaceholderData } = useGetRequisitionApplicationsAPI(
-    { reqId, page, pageSize: PAGE_SIZE },
+  const [stage, setStage] = useState<Stage | undefined>()
+  const { data, isLoading, isError, error, isPlaceholderData } = useGetApplicationsAPI(
+    { scope, page, pageSize: PAGE_SIZE, stage },
     { placeholderData: keepPreviousData },
   )
 
@@ -17,6 +19,11 @@ export function useApplicationsTable(reqId: string) {
     applications: data?.items ?? [],
     page,
     total: data?.total,
+    stage,
+    onStageChange: (value: Stage | undefined) => {
+      setStage(value)
+      setPage(1)
+    },
     hasPrevious: page > 1,
     hasNext: data !== undefined && !isPlaceholderData && page * data.pageSize < data.total,
     goPrevious: () => setPage((p) => p - 1),
