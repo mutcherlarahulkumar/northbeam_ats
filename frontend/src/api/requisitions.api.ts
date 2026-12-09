@@ -1,31 +1,36 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
-import type { ApplicationsResponse, RequisitionsResponse } from '@/types/requisitions.types'
+import type { ApplicationsResponse, RequisitionsResponse, Stage } from '@/types/requisitions.types'
 
 import { apiRequest, type ApiError, type QueryHookOptions } from './client'
 
-export type GetRequisitionApplicationsRequest = {
-  reqId: string
+/** Whose applications to list: one requisition, or every requisition a staff member owns. */
+export type ApplicationsScope = { reqId: string } | { userId: string }
+
+export type GetApplicationsRequest = {
+  scope: ApplicationsScope
   page: number
   pageSize: number
+  stage?: Stage
 }
 
 export const requisitionsKeys = {
   all: ['requisitions'] as const,
-  applications: (request: GetRequisitionApplicationsRequest) =>
-    ['requisitions', request.reqId, 'applications', request.page, request.pageSize] as const,
+  applications: ({ scope, page, pageSize, stage }: GetApplicationsRequest) =>
+    ['applications', scope, page, pageSize, stage ?? 'all'] as const,
 }
 
 export const getRequisitionsAPI = (): Promise<RequisitionsResponse> =>
   apiRequest<RequisitionsResponse>('/api/requisitions')
 
-export const getRequisitionApplicationsAPI = ({
-  reqId,
-  page,
-  pageSize,
-}: GetRequisitionApplicationsRequest): Promise<ApplicationsResponse> => {
+export const getApplicationsAPI = ({ scope, page, pageSize, stage }: GetApplicationsRequest): Promise<ApplicationsResponse> => {
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
-  return apiRequest<ApplicationsResponse>(`/api/requisitions/${encodeURIComponent(reqId)}/applications?${params}`)
+  if (stage) params.set('stage', stage)
+  const base =
+    'reqId' in scope
+      ? `/api/requisitions/${encodeURIComponent(scope.reqId)}`
+      : `/api/staff/${encodeURIComponent(scope.userId)}`
+  return apiRequest<ApplicationsResponse>(`${base}/applications?${params}`)
 }
 
 export const useGetRequisitionsAPI = (
@@ -37,12 +42,12 @@ export const useGetRequisitionsAPI = (
     ...options,
   })
 
-export const useGetRequisitionApplicationsAPI = (
-  request: GetRequisitionApplicationsRequest,
+export const useGetApplicationsAPI = (
+  request: GetApplicationsRequest,
   options?: QueryHookOptions<ApplicationsResponse>,
 ): UseQueryResult<ApplicationsResponse, ApiError> =>
   useQuery<ApplicationsResponse, ApiError>({
     queryKey: requisitionsKeys.applications(request),
-    queryFn: () => getRequisitionApplicationsAPI(request),
+    queryFn: () => getApplicationsAPI(request),
     ...options,
   })

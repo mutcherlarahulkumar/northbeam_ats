@@ -25,7 +25,10 @@ export type RequisitionsResponse = {
 
 export type ApplicationListItem = {
   applicationId: string
+  candidateId: string
   candidateName: string
+  reqId: string
+  requisitionTitle: string
   currentStage: Stage
   appliedAt: string
 }
