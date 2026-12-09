@@ -9,6 +9,16 @@ export const theme = {
     warn: '#a15c00',
     danger: '#b42318',
   },
+  /** Stage chip colours: text on a tinted background. */
+  stage: {
+    Applied: { color: '#344054', background: '#f2f4f7' },
+    Screen: { color: '#175cd3', background: '#eff8ff' },
+    Interview: { color: '#6941c6', background: '#f4f3ff' },
+    Offer: { color: '#b54708', background: '#fffaeb' },
+    Hired: { color: '#067647', background: '#ecfdf3' },
+    Rejected: { color: '#b42318', background: '#fef3f2' },
+    Withdrawn: { color: '#475467', background: '#eaecf0' },
+  },
   space: (n: number) => `${n * 4}px`,
   radius: '8px',
   font: {
