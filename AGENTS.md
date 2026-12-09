@@ -100,7 +100,8 @@ routes -> handler -> domain -> db
 - Every new endpoint over Gold gets a test proving a user cannot read another user's rows by editing the request.
 - The API connects as `northbeam_api` (`API_DATABASE_URL`): no table ownership, `NOBYPASSRLS`, read-only on `gold`, `metrics` and `app.user_credentials`, nothing on `bronze` or `silver`. `pool` / `query` / `withUserContext` in `db.ts` use it by default.
 - `ownerPool` (`DATABASE_URL`) bypasses row-level security. Only the pipeline, `seed:users` and tests may use it; never a request.
-- Visibility lives in `gold.visible_requisition_sks()` and the policies in migration `0005_auth-and-rls.sql`. Do not filter by user in TypeScript instead of, or on top of, those policies.
+- Visibility lives in `gold.visible_requisition_sks()` and the policies in migration `0005_auth-and-rls.sql`, plus `gold.visible_staff_ids()` (migration `0006_staff-visibility.sql`) for the staff directory, since `gold.dim_user` has no RLS (login reads it). Do not filter by user in TypeScript instead of, or on top of, those.
+- A profile or list the user may not see answers 404, the same as one that does not exist.
 - Login is the one query outside a user context (nobody is signed in yet); it reads only `gold.dim_user` and `app.user_credentials`.
 
 ## Frontend architecture
