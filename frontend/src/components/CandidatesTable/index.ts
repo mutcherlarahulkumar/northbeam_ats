@@ -1,0 +1,1 @@
+export { CandidatesTable } from './CandidatesTable'

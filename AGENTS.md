@@ -22,7 +22,9 @@ docker compose up -d                      # Postgres on :5432
 cd backend  && npm run migrate:up         # apply migrations
 cd backend  && npm run dev                # API on :4000
 cd backend  && npm run migrate:create -- <name>   # new SQL migration (0002_<name>.sql, ...)
-cd backend  && npm run pipeline           # land data/raw in the bronze tables (safe to rerun)
+cd backend  && npm run pipeline           # land data/raw in bronze, rebuild silver + gold, re-apply metrics.sql (safe to rerun)
+cd backend  && npm run reconcile          # control totals vs the metric functions
+cd backend  && npm run seed:users         # demo logins (DEMO_PASSWORD) + northbeam_api password from API_DATABASE_URL; run after the pipeline
 cd backend  && npm test && npm run typecheck   # needs database northbeam_test, migrated
 cd frontend && npm run dev                # app on :5173, proxies /api -> :4000
 cd frontend && npm run typecheck && npm run lint
@@ -71,7 +73,9 @@ routes -> handler -> domain -> db
 
 ### Metrics — defined once
 
-- Every metric (time to hire, stage conversion, offer acceptance rate, period-over-period, control totals) is defined in exactly one place: the `metrics` schema, created by migration.
+- Every metric (time to hire, stage conversion, offer acceptance rate, period-over-period, control totals) is defined in exactly one place: `backend/src/pipeline/sql/metrics.sql`, as functions in the `metrics` schema.
+- `metrics.sql` is re-applied on every pipeline run (after Gold, same transaction), so it must stay re-runnable: `CREATE OR REPLACE FUNCTION`, and `metrics.catalog` refilled. Never define a metric in a migration, a handler or the frontend.
+- Each metric function is `STABLE SECURITY INVOKER` and returns `(value numeric, display text)`: percentages as a fraction in `value`, the formatted string in `display`.
 - Handlers call metric functions; they do no metric arithmetic. The frontend does none either.
 - Rounding and display formatting are part of the metric definition, not the caller.
 
@@ -94,6 +98,11 @@ routes -> handler -> domain -> db
 - Any query over Gold runs through `withUserContext(userId, ...)`, which sets `app.user_id` for row-level security.
 - Hiring managers see only their own requisitions and the candidates against them; recruiters see the requisitions they own; admins see all.
 - Every new endpoint over Gold gets a test proving a user cannot read another user's rows by editing the request.
+- The API connects as `northbeam_api` (`API_DATABASE_URL`): no table ownership, `NOBYPASSRLS`, read-only on `gold`, `metrics` and `app.user_credentials`, nothing on `bronze` or `silver`. `pool` / `query` / `withUserContext` in `db.ts` use it by default.
+- `ownerPool` (`DATABASE_URL`) bypasses row-level security. Only the pipeline, `seed:users` and tests may use it; never a request.
+- Visibility lives in `gold.visible_requisition_sks()` and the policies in migration `0005_auth-and-rls.sql`, plus `gold.visible_staff_ids()` (migration `0006_staff-visibility.sql`) for the staff directory, since `gold.dim_user` has no RLS (login reads it). Do not filter by user in TypeScript instead of, or on top of, those.
+- A profile or list the user may not see answers 404, the same as one that does not exist.
+- Login is the one query outside a user context (nobody is signed in yet); it reads only `gold.dim_user` and `app.user_credentials`.
 
 ## Frontend architecture
 

@@ -1,3 +1,5 @@
+import type { UseQueryOptions } from '@tanstack/react-query'
+
 import { tokenStorage } from './tokenStorage'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
@@ -47,3 +49,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return data as T
 }
+
+/** Extra react-query options a useXxxAPI hook accepts; the hook owns the key and the fetcher. */
+export type QueryHookOptions<T> = Omit<UseQueryOptions<T, ApiError>, 'queryKey' | 'queryFn'>

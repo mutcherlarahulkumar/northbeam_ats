@@ -13,7 +13,9 @@
     "migrate:up": "npm run migrate -- up",
     "migrate:down": "npm run migrate -- down",
     "migrate:create": "npm run migrate -- create -j sql --migration-filename-format index",
-    "pipeline": "tsx --env-file=.env src/pipeline/run.ts"
+    "pipeline": "tsx --env-file=.env src/pipeline/run.ts",
+    "reconcile": "tsx --env-file=.env src/pipeline/reconcile.ts",
+    "seed:users": "tsx --env-file=.env src/pipeline/seed-users.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

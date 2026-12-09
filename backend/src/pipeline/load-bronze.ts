@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { query, withTransaction } from '../db/db.js';
+import { ownerPool, query, withTransaction } from '../db/db.js';
 import { logger } from '../utils/logger.js';
 import { readCsv, readJson, readXlsx, type RawRecord } from './readers.js';
 
@@ -49,6 +49,7 @@ async function loadFile(dataDir: string, { file, table, read }: Source): Promise
       `INSERT INTO bronze.load_log (source_file, file_sha256, status)
        VALUES ($1, $2, 'running') RETURNING batch_id`,
       [file, sha256],
+      ownerPool,
     );
     batchId = log!.batch_id;
     const id = batchId;
@@ -71,7 +72,7 @@ async function loadFile(dataDir: string, { file, table, read }: Source): Promise
         [id, rows.length, count],
       );
       return count;
-    });
+    }, ownerPool);
 
     logger.info(
       { file, table, batchId, rowsRead: rows.length, rowsInserted, durationMs: Date.now() - startedMs },
@@ -80,7 +81,7 @@ async function loadFile(dataDir: string, { file, table, read }: Source): Promise
     return { file, table, batchId: id, rowsRead: rows.length, rowsInserted };
   } catch (err) {
     if (batchId) {
-      await query(`UPDATE bronze.load_log SET finished_at = now(), status = 'failed' WHERE batch_id = $1`, [batchId]);
+      await query(`UPDATE bronze.load_log SET finished_at = now(), status = 'failed' WHERE batch_id = $1`, [batchId], ownerPool);
     }
     // Name and code only: parser messages can quote source text, which may be candidate personal data.
     const { name, code } = err as { name?: string; code?: string };

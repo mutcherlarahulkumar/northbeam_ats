@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closePool, query } from '../db/db.js';
+import { closePool, ownerPool, query } from '../db/db.js';
 import { loadBronze } from '../pipeline/load-bronze.js';
 
 // Needs the local test database (northbeam_test, see vitest.config.ts) with migrations applied.
@@ -23,7 +23,7 @@ async function tableCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   // Table names come from the constant above, never from input.
   for (const table of TABLES) {
-    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM bronze.${table}`);
+    const [row] = await query<{ n: number }>(`SELECT count(*)::int AS n FROM bronze.${table}`, [], ownerPool);
     counts[table] = row!.n;
   }
   return counts;
@@ -31,7 +31,7 @@ async function tableCounts(): Promise<Record<string, number>> {
 
 describe('loadBronze', () => {
   beforeAll(async () => {
-    await query(`TRUNCATE ${TABLES.map((t) => `bronze.${t}`).join(', ')}, bronze.load_log`);
+    await query(`TRUNCATE ${TABLES.map((t) => `bronze.${t}`).join(', ')}, bronze.load_log`, [], ownerPool);
   });
 
   afterAll(async () => {
@@ -51,6 +51,8 @@ describe('loadBronze', () => {
 
     const log = await query<{ status: string; n: number }>(
       'SELECT status, count(*)::int AS n FROM bronze.load_log GROUP BY status',
+      [],
+      ownerPool,
     );
     expect(log).toEqual([{ status: 'succeeded', n: TABLES.length * 2 }]);
   }, 60_000);
