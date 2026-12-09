@@ -41,7 +41,7 @@ describe('reconciliation with CONTROL_TOTALS.txt', () => {
     expect(r).toMatchObject({ display: 'INR 200,700,000', shown: 200_700_000, match: true });
   });
 
-  // Control 5 does NOT tie, by decision (docs/DATA_RULES.md, docs/DECISIONS.md M2): the exact rate is 164 / 320 =
+  // Control 5 does NOT tie, by decision (docs/DATA_RULES.md): the exact rate is 164 / 320 =
   // 0.5125, and display strings round half away from zero, so it shows 51.3%. The control's 51.2 matches half-to-even
   // rounding or float error; the rule is not changed to force the number. This test pins the documented outcome.
   it('5. offer acceptance rate = 0.5125 exactly, displayed 51.3% (control 51.2 does not tie)', () => {
