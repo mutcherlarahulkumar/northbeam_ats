@@ -17,7 +17,7 @@ export function RequisitionPage() {
           ← All requisitions
         </Link>
         <h1 style={styles.heading}>{reqId}</h1>
-        <ApplicationsTable key={reqId} reqId={reqId} />
+        <ApplicationsTable key={reqId} scope={{ reqId }} />
       </main>
     </>
   )
